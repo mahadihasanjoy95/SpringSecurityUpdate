@@ -11,26 +11,15 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
-
     private final UserRepository userRepository;
 
-    /**
-     * Load user by username.
-     * @param username
-     * @return
-     * @throws UsernameNotFoundException
-     */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        var user = userRepository.findByEmail(username)
+        var u = userRepository.findByEmail(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPassword())
-                .authorities(authorities)
-                .accountLocked(!user.isEnabled())
-                .disabled(!user.isEnabled())
-                .build();
+
+        var auths = List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name()));
+        return new CustomPrincipal(u.getId(), u.getEmail(), auths);
     }
 }
+
