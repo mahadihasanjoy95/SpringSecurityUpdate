@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+// security/CustomUserDetailsService.java
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
@@ -17,9 +18,9 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         var u = userRepository.findByEmail(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-
         var auths = List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name()));
-        return new CustomPrincipal(u.getId(), u.getEmail(), auths);
+        return new CustomPrincipal(u.getId(), u.getEmail(), u.getPassword(), auths); // <-- pass encoded pwd
     }
 }
+
 

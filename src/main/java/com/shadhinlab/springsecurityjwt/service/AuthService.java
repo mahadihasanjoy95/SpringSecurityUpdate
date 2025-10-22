@@ -1,10 +1,7 @@
 package com.shadhinlab.springsecurityjwt.service;
 
 
-import com.shadhinlab.springsecurityjwt.dto.AuthRequest;
-import com.shadhinlab.springsecurityjwt.dto.AuthResponse;
-import com.shadhinlab.springsecurityjwt.dto.RefreshTokenRequest;
-import com.shadhinlab.springsecurityjwt.dto.SignupRequest;
+import com.shadhinlab.springsecurityjwt.dto.*;
 import com.shadhinlab.springsecurityjwt.entity.Role;
 import com.shadhinlab.springsecurityjwt.entity.User;
 import com.shadhinlab.springsecurityjwt.repository.UserRepository;
@@ -24,7 +21,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
-    public AuthResponse signup(SignupRequest req) {
+    public AuthTokensDto signup(SignupRequest req) {
         if (userRepository.existsByEmail(req.email())) {
             throw new IllegalArgumentException("Email already in use");
         }
@@ -45,13 +42,19 @@ public class AuthService {
                 .roles(user.getRole().name())
                 .build();
 
-        return new AuthResponse(jwtService.generateAccessToken(springUser),
-                jwtService.generateRefreshToken(springUser));
+        var accessToken = jwtService.generateAccessToken(springUser);
+        var refreshToken = jwtService.generateRefreshToken(springUser);
+        return new AuthTokensDto(accessToken, refreshToken,"Bearer");
     }
 
-    public AuthResponse login(AuthRequest req) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(req.email(), req.password()));
+    public AuthTokensDto login(AuthRequest req) {
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(req.email(), req.password()));
+        } catch (Exception e) {
+            System.err.println("Exception::: " + e.getMessage() + "Here");
+            throw new DisabledException("User disabled", e);
+        }
         // Load fresh user details (AuthenticationManager already validated password)
         UserDetails user = org.springframework.security.core.userdetails.User
                 .withUsername(req.email())
@@ -59,11 +62,10 @@ public class AuthService {
                 .roles(userRepository.findByEmail(req.email()).orElseThrow().getRole().name())
                 .build();
 
-        return new AuthResponse(jwtService.generateAccessToken(user),
-                jwtService.generateRefreshToken(user));
+        return new AuthTokensDto(jwtService.generateAccessToken(user),jwtService.generateRefreshToken(user),"Bearer"  );
     }
 
-    public AuthResponse refresh(RefreshTokenRequest req) {
+    public AuthTokensDto refresh(RefreshTokenRequest req) {
         var token = req.refreshToken();
         if (!jwtService.isRefreshToken(token)) {
             throw new BadCredentialsException("Not a refresh token");
@@ -78,8 +80,8 @@ public class AuthService {
         if (!jwtService.isTokenValid(token, user)) {
             throw new BadCredentialsException("Invalid refresh token");
         }
-        return new AuthResponse(jwtService.generateAccessToken(user),
-                jwtService.generateRefreshToken(user));
+        return new AuthTokensDto(jwtService.generateAccessToken(user),
+                jwtService.generateRefreshToken(user), "Bearer");
     }
 }
 
